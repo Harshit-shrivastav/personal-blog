@@ -1,9 +1,13 @@
 {% extends "base.html" %}
 {% block content %}
+<article>
+<header>
+<p class="date"><time datetime="{{ post.published_at }}">{{ pretty_date(post.published_at) }}</time></p>
 <h1>{{ post.title }}</h1>
-<p class="date">{{ pretty_date(post.published_at) }}</p>
+</header>
 <div class="post-body">
 {{ body_html|safe }}
 </div>
+</article>
 <p class="back"><a href="/">Back to all posts</a></p>
 {% endblock %}

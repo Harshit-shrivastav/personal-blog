@@ -118,7 +118,11 @@ def render_markdown(text):
     md = md_lib.Markdown(extensions=['fenced_code', 'tables'], output_format='html5')
     html_out = md.convert(text or '')
     # The post title is the page's only h1, so a '#' heading in the body becomes an h2.
-    return re.sub(r'<h1(\s[^>]*)?>(.*?)</h1>', r'<h2\1>\2</h2>', html_out, flags=re.S)
+    html_out = re.sub(r'<h1(\s[^>]*)?>(.*?)</h1>', r'<h2\1>\2</h2>', html_out, flags=re.S)
+    # Tables scroll inside their own box instead of stretching the page on a phone.
+    html_out = html_out.replace('<table>', '<div class="table-wrap"><table>')
+    html_out = html_out.replace('</table>', '</table></div>')
+    return html_out
 
 
 def pretty_date(iso):

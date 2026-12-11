@@ -3,11 +3,12 @@
 <p class="tagline">{{ site.tagline }}</p>{% endblock %}
 {% block content %}
 {% if posts %}
-<ul class="posts">
 {% for post in posts %}
-<li><a href="/posts/{{ post.slug }}/">{{ post.title }}</a><br><span class="date">{{ pretty_date(post.date) }}</span></li>
+<article>
+<h2><a href="/posts/{{ post.slug }}/">{{ post.title }}</a> &middot; <small><time datetime="{{ post.date }}">{{ pretty_date(post.date) }}</time></small></h2>
+</article>
+{% if not loop.last %}<hr>{% endif %}
 {% endfor %}
-</ul>
 {% else %}
 <p>Nothing published yet.</p>
 {% endif %}

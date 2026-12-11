@@ -3,6 +3,7 @@
 <h1>Posts</h1>
 <p><a href="/admin/new">New post</a> &middot; <a href="/">View blog</a></p>
 {% if posts %}
+<div class="table-wrap">
 <table>
 <thead><tr><th>Title</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead>
 <tbody>
@@ -16,6 +17,7 @@
 {% endfor %}
 </tbody>
 </table>
+</div>
 {% else %}
 <p>No posts yet. <a href="/admin/new">Write the first one</a>.</p>
 {% endif %}
