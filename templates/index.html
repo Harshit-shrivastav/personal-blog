@@ -1,17 +1,17 @@
 {% extends "base.html" %}
-{% block masthead %}<h1 class="site-title"><a href="/">{{ site.title }}</a></h1>{% endblock %}
+{% block header %}<h1 class="site"><a href="/">{{ site.title }}</a></h1>
+<p class="tagline">{{ site.tagline }}</p>{% endblock %}
 {% block content %}
 {% if posts %}
 <ul class="posts">
 {% for post in posts %}
-  <li>
-    <p class="post-meta"><time datetime="{{ post.date }}">{{ pretty_date(post.date) }}</time></p>
-    <p class="post-title"><a href="/posts/{{ post.slug }}/">{{ post.title }}</a></p>
-    <p class="excerpt">{{ post.excerpt }}</p>
-  </li>
+<li><a href="/posts/{{ post.slug }}/">{{ post.title }}</a><br><span class="date">{{ pretty_date(post.date) }}</span></li>
 {% endfor %}
 </ul>
 {% else %}
-<p class="empty">Nothing published yet.</p>
+<p>Nothing published yet.</p>
+{% endif %}
+{% if page > 1 or has_more %}
+<p class="paging">{% if page > 1 %}<a href="{% if page == 2 %}/{% else %}/page/{{ page - 1 }}/{% endif %}">Newer posts</a>{% endif %}{% if page > 1 and has_more %} &middot; {% endif %}{% if has_more %}<a href="/page/{{ page + 1 }}/">Older posts</a>{% endif %}</p>
 {% endif %}
 {% endblock %}

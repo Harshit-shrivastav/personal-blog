@@ -29,6 +29,7 @@ SITE = {
 }
 
 FEED_LIMIT = 20
+POSTS_PER_PAGE = 20
 LOGIN_WINDOW = 900
 LOGIN_MAX_FAILS = 5
 
@@ -56,7 +57,7 @@ def get_db():
         directory = os.path.dirname(db_path())
         if directory:
             os.makedirs(directory, exist_ok=True)
-        conn = sqlite3.connect(db_path(), timeout=15)
+        conn = sqlite3.connect(db_path(), timeout=5)
         conn.row_factory = sqlite3.Row
         g.db = conn
     return g.db
@@ -114,8 +115,7 @@ def strip_markdown(text, limit=160):
 
 
 def render_markdown(text):
-    md = md_lib.Markdown(extensions=['fenced_code', 'tables', 'sane_lists', 'toc'],
-                         output_format='html5')
+    md = md_lib.Markdown(extensions=['fenced_code', 'tables'], output_format='html5')
     html_out = md.convert(text or '')
     # The post title is the page's only h1, so a '#' heading in the body becomes an h2.
     return re.sub(r'<h1(\s[^>]*)?>(.*?)</h1>', r'<h2\1>\2</h2>', html_out, flags=re.S)
@@ -209,7 +209,7 @@ def create_app():
         SESSION_COOKIE_SAMESITE='Lax',
         SESSION_COOKIE_SECURE=os.environ.get('BLOG_COOKIE_SECURE', '1') == '1',
         PERMANENT_SESSION_LIFETIME=datetime.timedelta(hours=12),
-        MAX_CONTENT_LENGTH=2 * 1024 * 1024,
+        MAX_CONTENT_LENGTH=512 * 1024,
     )
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
     app.teardown_appcontext(close_db)
@@ -230,16 +230,23 @@ def create_app():
     # ------------------------------------------------------------ public
 
     @app.get('/')
-    def index():
-        rows = get_db().execute(
-            "SELECT slug, title, description, body, published_at FROM posts "
-            "WHERE status = 'published' ORDER BY published_at DESC, id DESC").fetchall()
-        posts = [{
-            'slug': row['slug'],
-            'title': row['title'],
-            'date': row['published_at'],
-            'excerpt': row['description'] or strip_markdown(row['body']),
-        } for row in rows]
+    @app.get('/page/<int:page>/')
+    def index(page=1):
+        if page < 1:
+            abort(404)
+        cursor = get_db().execute(
+            "SELECT slug, title, description, published_at FROM posts "
+            "WHERE status = 'published' ORDER BY published_at DESC, id DESC "
+            "LIMIT ? OFFSET ?", (POSTS_PER_PAGE + 1, (page - 1) * POSTS_PER_PAGE))
+        posts = []
+        for row in cursor.fetchmany(POSTS_PER_PAGE):
+            posts.append({
+                'slug': row['slug'],
+                'title': row['title'],
+                'date': row['published_at'],
+                'excerpt': row['description'],
+            })
+        has_more = cursor.fetchone() is not None
         data = {
             '@context': 'https://schema.org',
             '@type': 'WebSite',
@@ -249,10 +256,16 @@ def create_app():
             'inLanguage': SITE['language'],
             'author': {'@type': 'Person', 'name': SITE['author']},
         }
-        return render_template('index.html', posts=posts,
-                               page_title=SITE['title'],
+        if page == 1:
+            page_title = SITE['title']
+            canonical = absolute('/')
+        else:
+            page_title = '%s - page %d' % (SITE['title'], page)
+            canonical = absolute('/page/%d/' % page)
+        return render_template('index.html', posts=posts, page=page, has_more=has_more,
+                               page_title=page_title,
                                page_description=SITE['description'],
-                               canonical=absolute('/'),
+                               canonical=canonical,
                                og_type='website',
                                jsonld=jsonld(data))
 
@@ -286,12 +299,12 @@ def create_app():
 
     @app.get('/feed.xml')
     def feed():
-        rows = get_db().execute(
-            "SELECT slug, title, description, body, published_at FROM posts "
+        cursor = get_db().execute(
+            "SELECT slug, title, description, published_at FROM posts "
             "WHERE status = 'published' ORDER BY published_at DESC, id DESC LIMIT ?",
-            (FEED_LIMIT,)).fetchall()
+            (FEED_LIMIT,))
         items = []
-        for row in rows:
+        for row in cursor.fetchmany(FEED_LIMIT):
             link = absolute('/posts/%s/' % row['slug'])
             items.append(
                 '    <item>\n'
@@ -305,7 +318,7 @@ def create_app():
                     link,
                     link,
                     _rfc822(row['published_at']),
-                    html.escape(row['description'] or strip_markdown(row['body']))))
+                    html.escape(row['description'])))
         body = ('<?xml version="1.0" encoding="UTF-8"?>\n'
                 '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">\n'
                 '  <channel>\n'
@@ -323,11 +336,11 @@ def create_app():
 
     @app.get('/sitemap.xml')
     def sitemap():
-        rows = get_db().execute(
+        cursor = get_db().execute(
             "SELECT slug, published_at, updated_at FROM posts "
-            "WHERE status = 'published' ORDER BY published_at DESC").fetchall()
+            "WHERE status = 'published' ORDER BY published_at DESC")
         urls = ['  <url>\n    <loc>%s</loc>\n    <changefreq>daily</changefreq>\n  </url>' % absolute('/')]
-        for row in rows:
+        for row in cursor.fetchmany(1000):
             lastmod = (row['updated_at'] or row['published_at'] or '')[:10]
             entry = '  <url>\n    <loc>%s</loc>' % absolute('/posts/%s/' % row['slug'])
             if lastmod:

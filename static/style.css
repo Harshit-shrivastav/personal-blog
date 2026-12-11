@@ -1,110 +1,27 @@
-:root {
-  --ink: #111;
-  --muted: #5b5b5b;
-  --rule: #d8d5cf;
-  --link: #13386b;
-  --code-bg: #f5f4f0;
-}
-
-* { box-sizing: border-box; }
-
-html { -webkit-text-size-adjust: 100%; }
-
-body {
-  margin: 0;
-  padding: 2.5rem 1.25rem 4rem;
-  background: #fff;
-  color: var(--ink);
-  font-family: Georgia, "Iowan Old Style", "Times New Roman", Times, serif;
-  font-size: 19px;
-  line-height: 1.62;
-}
-
-.wrap { max-width: 65ch; margin: 0 auto; }
-
-a { color: var(--link); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
-a:hover { color: #000; }
-a:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
-
-.masthead { margin: 0 0 2.25rem; padding-bottom: .85rem; border-bottom: 1px solid var(--ink); }
-.site-title { margin: 0; font-size: 1.4rem; line-height: 1.25; letter-spacing: -0.01em; font-weight: 700; }
-.site-title a { color: var(--ink); text-decoration: none; }
-.site-title a:hover { text-decoration: underline; }
-.tagline { margin: .2rem 0 .7rem; color: var(--muted); font-style: italic; font-size: .95rem; }
-.site-nav { font-size: .9rem; color: var(--muted); }
-.site-nav .sep { color: #b9b5ad; padding: 0 .25rem; }
-
-h1, h2, h3 { line-height: 1.3; font-weight: 700; }
-h1 { font-size: 1.6rem; margin: 0 0 .35rem; letter-spacing: -0.01em; }
-.post-body h2 { font-size: 1.25rem; margin: 2rem 0 .6rem; }
-.post-body h3 { font-size: 1.05rem; margin: 1.6rem 0 .5rem; }
-
-p { margin: 0 0 1.1rem; }
-
-.post-meta { margin: 0 0 1.6rem; color: var(--muted); font-size: .8rem; letter-spacing: .07em; text-transform: uppercase; }
-
-.posts { list-style: none; margin: 0; padding: 0; }
-.posts li { margin: 0 0 1.9rem; }
-.posts .post-meta { margin: 0 0 .2rem; }
-.posts .post-title { margin: 0 0 .25rem; font-size: 1.12rem; font-weight: 700; }
-.posts .post-title a { text-decoration: none; }
-.posts .post-title a:hover { text-decoration: underline; }
-.posts .excerpt { margin: 0; color: #333; font-size: .97rem; }
-
-.post-body blockquote { margin: 1.4rem 0; padding: 0 0 0 1.1rem; border-left: 3px solid var(--rule); color: #333; font-style: italic; }
-.post-body ul, .post-body ol { margin: 0 0 1.1rem; padding-left: 1.4rem; }
-.post-body li { margin: 0 0 .35rem; }
-.post-body hr { border: 0; border-top: 1px solid var(--rule); margin: 2rem 0; }
-.post-body img { max-width: 100%; height: auto; }
-.post-body code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: .86em; background: var(--code-bg); padding: .1em .3em; }
-.post-body pre { margin: 0 0 1.2rem; padding: .85rem 1rem; background: var(--code-bg); border: 1px solid #e6e3dc; overflow-x: auto; line-height: 1.5; }
-.post-body pre code { background: none; padding: 0; font-size: .84rem; }
-.post-body table { border-collapse: collapse; width: 100%; margin: 0 0 1.2rem; font-size: .95rem; }
-.post-body th, .post-body td { border-bottom: 1px solid var(--rule); padding: .4rem .5rem; text-align: left; }
-.post-body th { border-bottom: 1px solid var(--ink); }
-
-.post-nav { margin: 2.5rem 0 0; font-size: .92rem; }
-
-.site-footer { margin-top: 3.5rem; padding-top: 1rem; border-top: 1px solid var(--rule); color: var(--muted); font-size: .8rem; }
-.site-footer p { margin: 0; }
-
-.empty { color: var(--muted); }
-
-/* admin */
-.admin-bar { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--rule); padding-bottom: .6rem; margin-bottom: 1.5rem; }
-.admin-bar h1 { margin: 0; font-size: 1.3rem; }
-.admin-bar span { font-size: .85rem; }
-label { display: block; font-size: .82rem; color: #444; margin-bottom: .25rem; }
-input[type="text"], input[type="date"], input[type="password"], textarea {
-  width: 100%; font: inherit; font-size: .95rem; padding: .4rem .5rem;
-  border: 1px solid #b9b5ad; border-radius: 0; background: #fff; color: var(--ink);
-}
-input:focus, textarea:focus { outline: 2px solid #111; outline-offset: 1px; }
-textarea { min-height: 24rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: .88rem; line-height: 1.55; }
-.field { margin: 0 0 1rem; }
-.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-button { font: inherit; font-size: .9rem; padding: .35rem .9rem; border: 1px solid #111; border-radius: 0; background: #f2efe8; color: #111; cursor: pointer; }
-button.primary { background: #111; color: #fff; }
-.actions { display: flex; gap: .6rem; margin-top: .4rem; }
-.hint { font-size: .82rem; color: var(--muted); }
-.error { color: #8a1c1c; }
-table.list { width: 100%; border-collapse: collapse; font-size: .9rem; }
-table.list th, table.list td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
-table.list th { border-bottom: 1px solid var(--ink); font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; }
-.slug { color: var(--muted); font-size: .78rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-.editor { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; }
-.preview { border-left: 1px solid var(--rule); padding-left: 1.2rem; overflow-wrap: break-word; }
-.preview-label { font-size: .8rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 0 0 .4rem; }
-.logout { margin-top: 2.5rem; }
-.cancel { margin-left: 1rem; font-size: .9rem; }
-
-@media (max-width: 760px) {
-  .editor { grid-template-columns: 1fr; }
-  .preview { border-left: 0; padding-left: 0; border-top: 1px solid var(--rule); padding-top: 1rem; }
-  .row2 { grid-template-columns: 1fr; }
-}
-
-@media (max-width: 480px) {
-  body { font-size: 18px; padding: 1.75rem 1.1rem 3rem; }
-  h1 { font-size: 1.4rem; }
-}
+body{font:17px/1.5 "Times New Roman",Times,serif;color:#000;background:#fff;margin:0;padding:1.5rem 1rem}
+.wrap{max-width:640px;margin:0 auto}
+a{color:#0000ee}
+a:visited{color:#551a8b}
+header{border-bottom:1px solid #000;padding-bottom:.4rem;margin-bottom:1.75rem}
+h1,h2,h3{font-weight:bold;line-height:1.25;margin:1.5rem 0 .5rem}
+h1{font-size:1.6em;margin-top:0}
+h2{font-size:1.25em}
+h3{font-size:1.1em}
+.site a{color:#000;text-decoration:none}
+.tagline{margin:.3rem 0 0}
+p{margin:0 0 1rem}
+ul.posts{list-style:none;margin:0;padding:0}
+ul.posts li{margin:0 0 1.25rem}
+.date{font-size:.95em}
+blockquote{margin:1rem 0;padding-left:1rem;border-left:1px solid #000}
+pre{background:#f5f5f5;padding:.75rem;overflow-x:auto;font-size:.9em}
+code{font-family:monospace;font-size:.95em}
+img{max-width:100%;height:auto}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:.3rem .5rem .3rem 0;vertical-align:top}
+thead th{border-bottom:1px solid #000}
+label{display:block;margin:.9rem 0 .2rem}
+input[type=text],input[type=date],input[type=password],textarea{font:inherit;width:100%;max-width:100%}
+textarea{min-height:20rem}
+.hint{font-size:.95em}
+.back{margin-top:2rem}

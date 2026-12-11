@@ -1,11 +1,9 @@
 {% extends "base.html" %}
 {% block content %}
-<article class="post">
 <h1>{{ post.title }}</h1>
-<p class="post-meta"><time datetime="{{ post.published_at }}">{{ pretty_date(post.published_at) }}</time></p>
+<p class="date">{{ pretty_date(post.published_at) }}</p>
 <div class="post-body">
 {{ body_html|safe }}
 </div>
-</article>
-<p class="post-nav"><a href="/">Back to all posts</a></p>
+<p class="back"><a href="/">Back to all posts</a></p>
 {% endblock %}

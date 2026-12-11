@@ -24,17 +24,12 @@
 </head>
 <body>
 <div class="wrap">
-<header class="masthead">
-{% block masthead %}<p class="site-title"><a href="/">{{ site.title }}</a></p>{% endblock %}
-<p class="tagline">{{ site.tagline }}</p>
-<nav class="site-nav"><a href="/">Posts</a> <span class="sep">/</span> <a href="/feed.xml">RSS</a> <span class="sep">/</span> <a href="{{ site.github }}">GitHub</a></nav>
+<header>
+{% block header %}<p class="site"><a href="/">{{ site.title }}</a></p>{% endblock %}
 </header>
 <main>
 {% block content %}{% endblock %}
 </main>
-<footer class="site-footer">
-<p>&copy; {{ current_year }} {{ site.title }}. Markdown in, HTML out. <a href="/feed.xml">RSS feed</a>.</p>
-</footer>
 </div>
 </body>
 </html>
