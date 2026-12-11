@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="{{ site.language }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ page_title }}</title>
+<meta name="description" content="{{ page_description }}">
+<link rel="canonical" href="{{ canonical }}">
+{% if request.path.startswith('/admin') %}<meta name="robots" content="noindex,nofollow">{% else %}<meta name="robots" content="index,follow">{% endif %}
+<meta property="og:site_name" content="{{ site.title }}">
+<meta property="og:type" content="{{ og_type|default('website') }}">
+<meta property="og:title" content="{{ page_title }}">
+<meta property="og:description" content="{{ page_description }}">
+<meta property="og:url" content="{{ canonical }}">
+<meta property="og:locale" content="en_IN">
+{% if published_at %}<meta property="article:published_time" content="{{ published_at }}">{% endif %}
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="{{ page_title }}">
+<meta name="twitter:description" content="{{ page_description }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="alternate" type="application/rss+xml" title="{{ site.title }}" href="{{ base_url }}/feed.xml">
+<link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+{% if jsonld %}<script type="application/ld+json">{{ jsonld|safe }}</script>{% endif %}
+</head>
+<body>
+<div class="wrap">
+<header class="masthead">
+{% block masthead %}<p class="site-title"><a href="/">{{ site.title }}</a></p>{% endblock %}
+<p class="tagline">{{ site.tagline }}</p>
+<nav class="site-nav"><a href="/">Posts</a> <span class="sep">/</span> <a href="/feed.xml">RSS</a> <span class="sep">/</span> <a href="{{ site.github }}">GitHub</a></nav>
+</header>
+<main>
+{% block content %}{% endblock %}
+</main>
+<footer class="site-footer">
+<p>&copy; {{ current_year }} {{ site.title }}. Markdown in, HTML out. <a href="/feed.xml">RSS feed</a>.</p>
+</footer>
+</div>
+</body>
+</html>

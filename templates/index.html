@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block masthead %}<h1 class="site-title"><a href="/">{{ site.title }}</a></h1>{% endblock %}
+{% block content %}
+{% if posts %}
+<ul class="posts">
+{% for post in posts %}
+  <li>
+    <p class="post-meta"><time datetime="{{ post.date }}">{{ pretty_date(post.date) }}</time></p>
+    <p class="post-title"><a href="/posts/{{ post.slug }}/">{{ post.title }}</a></p>
+    <p class="excerpt">{{ post.excerpt }}</p>
+  </li>
+{% endfor %}
+</ul>
+{% else %}
+<p class="empty">Nothing published yet.</p>
+{% endif %}
+{% endblock %}

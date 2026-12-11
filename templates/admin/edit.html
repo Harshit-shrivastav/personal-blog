@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="admin-bar">
+<h1>{% if post_id %}Edit post{% else %}New post{% endif %}</h1>
+<span><a href="/admin">All posts</a> &middot; <a href="/">View blog</a></span>
+</div>
+{% if errors %}
+<ul class="error">
+{% for error in errors %}<li>{{ error }}</li>{% endfor %}
+</ul>
+{% endif %}
+<p class="hint">Current status: {{ status_of }}. Save draft keeps it off the blog. Publish puts it live at the slug below.</p>
+<form method="post" action="{% if post_id %}/admin/edit/{{ post_id }}{% else %}/admin/new{% endif %}">
+<input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<div class="row2">
+<div class="field">
+<label for="title">Title</label>
+<input type="text" id="title" name="title" value="{{ form.title }}" required>
+</div>
+<div class="field">
+<label for="date">Date</label>
+<input type="date" id="date" name="date" value="{{ form.date }}" required>
+</div>
+</div>
+<div class="row2">
+<div class="field">
+<label for="slug">Slug (leave empty to build it from the title)</label>
+<input type="text" id="slug" name="slug" value="{{ form.slug }}" placeholder="my-post-title">
+</div>
+<div class="field">
+<label for="description">Description for search and the home page (empty uses the first line)</label>
+<input type="text" id="description" name="description" value="{{ form.description }}">
+</div>
+</div>
+<div class="editor">
+<div class="field">
+<label for="body">Post, in markdown</label>
+<textarea id="body" name="body" spellcheck="true">{{ form.body }}</textarea>
+</div>
+{% if preview is not none %}
+<div class="preview">
+<p class="preview-label">Preview</p>
+<div class="post-body">{{ preview|safe }}</div>
+</div>
+{% endif %}
+</div>
+<div class="actions">
+<button type="submit" name="action" value="preview">Preview</button>
+<button type="submit" name="action" value="draft">Save draft</button>
+<button type="submit" name="action" value="publish" class="primary">Publish</button>
+</div>
+</form>
+{% endblock %}
