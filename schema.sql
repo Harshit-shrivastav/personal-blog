@@ -7,7 +7,10 @@ CREATE TABLE IF NOT EXISTS posts (
   status TEXT NOT NULL DEFAULT 'draft',
   published_at TEXT,
   created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
+  updated_at TEXT NOT NULL,
+  image TEXT,
+  image_w INTEGER,
+  image_h INTEGER
 );
 
 CREATE INDEX IF NOT EXISTS posts_status_date ON posts (status, published_at DESC);

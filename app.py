@@ -11,7 +11,7 @@ import unicodedata
 
 import markdown as md_lib
 from flask import (Flask, Response, abort, g, redirect, render_template,
-                   request, session, url_for)
+                   request, send_file, session, url_for)
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash
 
@@ -30,6 +30,8 @@ SITE = {
 
 FEED_LIMIT = 20
 POSTS_PER_PAGE = 20
+IMAGE_MAX_BYTES = 400 * 1024
+MEDIA_DIR = os.path.join(BASE_DIR, 'media')
 LOGIN_WINDOW = 900
 LOGIN_MAX_FAILS = 5
 
@@ -76,9 +78,65 @@ def init_db():
     conn = sqlite3.connect(db_path(), timeout=15)
     with open(os.path.join(BASE_DIR, 'schema.sql'), encoding='utf-8') as handle:
         conn.executescript(handle.read())
+    columns = {row[1] for row in conn.execute('PRAGMA table_info(posts)')}
+    for column, decl in (('image', 'TEXT'), ('image_w', 'INTEGER'), ('image_h', 'INTEGER')):
+        if column not in columns:
+            conn.execute('ALTER TABLE posts ADD COLUMN %s %s' % (column, decl))
     conn.execute('PRAGMA journal_mode = WAL')
     conn.commit()
     conn.close()
+
+
+def image_size(data):
+    """Width, height and extension for a PNG, JPEG or GIF, or None."""
+    if data[:8] == b'\x89PNG\r\n\x1a\n' and len(data) > 24:
+        return int.from_bytes(data[16:20], 'big'), int.from_bytes(data[20:24], 'big'), 'png'
+    if data[:6] in (b'GIF87a', b'GIF89a') and len(data) > 10:
+        return int.from_bytes(data[6:8], 'little'), int.from_bytes(data[8:10], 'little'), 'gif'
+    if data[:2] == b'\xff\xd8':
+        i = 2
+        while i < len(data) - 9:
+            if data[i] != 0xFF:
+                i += 1
+                continue
+            marker = data[i + 1]
+            if marker in (0xD8, 0xD9, 0x01) or 0xD0 <= marker <= 0xD7:
+                i += 2
+                continue
+            length = int.from_bytes(data[i + 2:i + 4], 'big')
+            if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7,
+                          0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+                return (int.from_bytes(data[i + 7:i + 9], 'big'),
+                        int.from_bytes(data[i + 5:i + 7], 'big'), 'jpg')
+            i += 2 + length
+    return None
+
+
+def save_image(upload, post_id):
+    data = upload.read(IMAGE_MAX_BYTES + 1)
+    if len(data) > IMAGE_MAX_BYTES:
+        return None, 'The image is larger than %d KB.' % (IMAGE_MAX_BYTES // 1024)
+    info = image_size(data)
+    if not info:
+        return None, 'That file is not a PNG, JPEG or GIF image.'
+    width, height, extension = info
+    name = 'p%d-%s.%s' % (post_id, secrets.token_hex(6), extension)
+    os.makedirs(MEDIA_DIR, mode=0o700, exist_ok=True)
+    path = os.path.join(MEDIA_DIR, name)
+    with open(path, 'wb') as handle:
+        handle.write(data)
+    os.chmod(path, 0o600)
+    return {'name': name, 'width': width, 'height': height}, None
+
+
+def delete_image(name):
+    if not name:
+        return
+    path = os.path.join(MEDIA_DIR, os.path.basename(name))
+    try:
+        os.remove(path)
+    except OSError:
+        pass
 
 
 def slugify(value):
@@ -293,7 +351,15 @@ def create_app():
             'mainEntityOfPage': {'@type': 'WebPage', '@id': url},
             'author': {'@type': 'Person', 'name': SITE['author'], 'url': absolute('/')},
         }
+        post_image = None
+        if row['image']:
+            post_image = {'url': absolute('/media/%s' % row['image']),
+                          'width': row['image_w'], 'height': row['image_h'],
+                          'alt': row['title']}
+            data['image'] = {'@type': 'ImageObject', 'url': post_image['url'],
+                             'width': row['image_w'], 'height': row['image_h']}
         return render_template('post.html', post=row, body_html=render_markdown(row['body']),
+                               post_image=post_image,
                                page_title='%s - %s' % (row['title'], SITE['title']),
                                page_description=description,
                                canonical=url,
@@ -343,7 +409,12 @@ def create_app():
         cursor = get_db().execute(
             "SELECT slug, published_at, updated_at FROM posts "
             "WHERE status = 'published' ORDER BY published_at DESC")
-        urls = ['  <url>\n    <loc>%s</loc>\n    <changefreq>daily</changefreq>\n  </url>' % absolute('/')]
+        newest = get_db().execute(
+            "SELECT MAX(COALESCE(updated_at, published_at)) AS newest FROM posts "
+            "WHERE status = 'published'").fetchone()['newest']
+        newest = (newest or '')[:10] or today_iso()
+        urls = ['  <url>\n    <loc>%s</loc>\n    <lastmod>%s</lastmod>\n'
+                '    <changefreq>daily</changefreq>\n  </url>' % (absolute('/'), newest)]
         for row in cursor.fetchmany(1000):
             lastmod = (row['updated_at'] or row['published_at'] or '')[:10]
             entry = '  <url>\n    <loc>%s</loc>' % absolute('/posts/%s/' % row['slug'])
@@ -421,6 +492,7 @@ def create_app():
             'description': request.form.get('description', ''),
             'date': request.form.get('date', ''),
             'body': request.form.get('body', ''),
+            'image': None, 'image_w': None, 'image_h': None,
         }
 
     def form_from_row(row):
@@ -430,6 +502,7 @@ def create_app():
             'description': row['description'],
             'date': row['published_at'] or today_iso(),
             'body': row['body'],
+            'image': row['image'], 'image_w': row['image_w'], 'image_h': row['image_h'],
         }
 
     @app.route('/admin/new', methods=['GET', 'POST'])
@@ -495,9 +568,37 @@ def create_app():
                     'status = ?, published_at = ?, updated_at = ? WHERE id = ?',
                     (slug, title, description, form['body'], status, date, stamp, post_id))
             db.commit()
+            upload = request.files.get('image')
+            wants_removal = request.form.get('remove_image') == '1'
+            image_name = row['image'] if row else None
+            image_w = row['image_w'] if row else None
+            image_h = row['image_h'] if row else None
+            image_error = None
+            if upload is not None and upload.filename:
+                saved, image_error = save_image(upload, post_id)
+                if saved:
+                    delete_image(image_name)
+                    image_name = saved['name']
+                    image_w = saved['width']
+                    image_h = saved['height']
+            elif wants_removal and image_name:
+                delete_image(image_name)
+                image_name = image_w = image_h = None
+            if image_error:
+                form['image'] = image_name
+                form['image_w'] = image_w
+                form['image_h'] = image_h
+                return render_template(
+                    'admin/edit.html', form=form, post_id=post_id, preview=None,
+                    errors=[image_error], status_of=status,
+                    page_title='Fix the image - admin'), 400
+            db.execute('UPDATE posts SET image = ?, image_w = ?, image_h = ? WHERE id = ?',
+                       (image_name, image_w, image_h, post_id))
+            db.commit()
             return redirect(url_for('admin_list'))
         if row is None:
-            form = {'title': '', 'slug': '', 'description': '', 'date': today_iso(), 'body': ''}
+            form = {'title': '', 'slug': '', 'description': '', 'date': today_iso(),
+                    'body': '', 'image': None, 'image_w': None, 'image_h': None}
             status_of = 'draft'
         else:
             form = form_from_row(row)
@@ -523,6 +624,17 @@ def create_app():
         db.execute('DELETE FROM posts WHERE id = ?', (post_id,))
         db.commit()
         return redirect(url_for('admin_list'))
+
+    @app.get('/media/<name>')
+    def media(name):
+        if not re.fullmatch(r'[A-Za-z0-9._-]{1,80}', name):
+            abort(404)
+        path = os.path.join(MEDIA_DIR, name)
+        if not os.path.isfile(path):
+            abort(404)
+        response = send_file(path, conditional=True, max_age=31536000)
+        response.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
+        return response
 
     # ------------------------------------------------------------ errors
 

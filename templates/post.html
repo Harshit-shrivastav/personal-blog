@@ -5,6 +5,9 @@
 <p class="date"><time datetime="{{ post.published_at }}">{{ pretty_date(post.published_at) }}</time></p>
 <h1>{{ post.title }}</h1>
 </header>
+{% if post.image %}
+<p><img src="/media/{{ post.image }}" width="{{ post.image_w }}" height="{{ post.image_h }}" alt="{{ post.title }}"></p>
+{% endif %}
 <div class="post-body">
 {{ body_html|safe }}
 </div>

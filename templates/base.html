@@ -14,7 +14,16 @@
 <meta property="og:url" content="{{ canonical }}">
 <meta property="og:locale" content="en_IN">
 {% if published_at %}<meta property="article:published_time" content="{{ published_at }}">{% endif %}
+{% if post_image %}
+<meta property="og:image" content="{{ post_image.url }}">
+<meta property="og:image:width" content="{{ post_image.width }}">
+<meta property="og:image:height" content="{{ post_image.height }}">
+<meta property="og:image:alt" content="{{ post_image.alt }}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="{{ post_image.url }}">
+{% else %}
 <meta name="twitter:card" content="summary">
+{% endif %}
 <meta name="twitter:title" content="{{ page_title }}">
 <meta name="twitter:description" content="{{ page_description }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
