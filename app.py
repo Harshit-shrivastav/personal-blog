@@ -5,13 +5,15 @@ import json
 import os
 import re
 import secrets
-import sqlite3
+import sys
 import time
 import unicodedata
 
 import markdown as md_lib
+import psycopg
+from psycopg.rows import dict_row
 from flask import (Flask, Response, abort, g, redirect, render_template,
-                   request, send_file, session, url_for)
+                   request, session, url_for)
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash
 
@@ -39,9 +41,9 @@ MARKDOWN_CONFIGS = {
 FEED_LIMIT = 20
 POSTS_PER_PAGE = 20
 IMAGE_MAX_BYTES = 400 * 1024
-MEDIA_DIR = os.path.join(BASE_DIR, 'media')
 LOGIN_WINDOW = 900
 LOGIN_MAX_FAILS = 5
+SCHEMA_READY = False
 
 
 # ---------------------------------------------------------------- helpers
@@ -58,18 +60,23 @@ def now_iso():
     return now_ist().replace(microsecond=0).isoformat()
 
 
-def db_path():
-    return os.environ.get('BLOG_DB') or os.path.join(BASE_DIR, 'data', 'blog.db')
+def database_url():
+    url = os.environ.get('DATABASE_URL') or os.environ.get('BLOG_DATABASE_URL') or ''
+    if not url:
+        raise RuntimeError('DATABASE_URL is not set')
+    if url.startswith('postgres://'):
+        url = 'postgresql://' + url[len('postgres://'):]
+    # Hosted Postgres (Leapcell included) refuses a plain connection; a local
+    # socket URL carries host= and needs no TLS.
+    if 'sslmode=' not in url and 'host=' not in url:
+        url += ('&' if '?' in url else '?') + 'sslmode=require'
+    return url
 
 
 def get_db():
     if 'db' not in g:
-        directory = os.path.dirname(db_path())
-        if directory:
-            os.makedirs(directory, exist_ok=True)
-        conn = sqlite3.connect(db_path(), timeout=5)
-        conn.row_factory = sqlite3.Row
-        g.db = conn
+        ensure_schema()
+        g.db = psycopg.connect(database_url(), row_factory=dict_row, connect_timeout=10)
     return g.db
 
 
@@ -79,20 +86,18 @@ def close_db(exc=None):
         conn.close()
 
 
-def init_db():
-    directory = os.path.dirname(db_path())
-    if directory:
-        os.makedirs(directory, exist_ok=True)
-    conn = sqlite3.connect(db_path(), timeout=15)
+def ensure_schema():
+    """Create the tables once per process, on the first request or at start-up."""
+    global SCHEMA_READY
+    if SCHEMA_READY:
+        return
     with open(os.path.join(BASE_DIR, 'schema.sql'), encoding='utf-8') as handle:
-        conn.executescript(handle.read())
-    columns = {row[1] for row in conn.execute('PRAGMA table_info(posts)')}
-    for column, decl in (('image', 'TEXT'), ('image_w', 'INTEGER'), ('image_h', 'INTEGER')):
-        if column not in columns:
-            conn.execute('ALTER TABLE posts ADD COLUMN %s %s' % (column, decl))
-    conn.execute('PRAGMA journal_mode = WAL')
-    conn.commit()
-    conn.close()
+        script = handle.read()
+    with psycopg.connect(database_url(), connect_timeout=10) as conn:
+        # One worker creates the tables; the others wait here instead of racing it.
+        conn.execute('SELECT pg_advisory_xact_lock(911001)')
+        conn.execute(script)
+    SCHEMA_READY = True
 
 
 def image_size(data):
@@ -129,22 +134,18 @@ def save_image(upload, post_id):
         return None, 'That file is not a PNG, JPEG or GIF image.'
     width, height, extension = info
     name = 'p%d-%s.%s' % (post_id, secrets.token_hex(6), extension)
-    os.makedirs(MEDIA_DIR, mode=0o700, exist_ok=True)
-    path = os.path.join(MEDIA_DIR, name)
-    with open(path, 'wb') as handle:
-        handle.write(data)
-    os.chmod(path, 0o600)
+    mime = {'png': 'image/png', 'jpg': 'image/jpeg', 'gif': 'image/gif'}[extension]
+    get_db().execute(
+        'INSERT INTO images (name, mime, width, height, bytes, created_at) '
+        'VALUES (%s, %s, %s, %s, %s, %s)',
+        (name, mime, width, height, psycopg.Binary(data), now_iso()))
     return {'name': name, 'width': width, 'height': height}, None
 
 
 def delete_image(name):
     if not name:
         return
-    path = os.path.join(MEDIA_DIR, os.path.basename(name))
-    try:
-        os.remove(path)
-    except OSError:
-        pass
+    get_db().execute('DELETE FROM images WHERE name = %s', (os.path.basename(name),))
 
 
 def slugify(value):
@@ -159,7 +160,7 @@ def unique_slug(db, slug, post_id=None):
     candidate = slug
     n = 2
     while True:
-        row = db.execute('SELECT id FROM posts WHERE slug = ?', (candidate,)).fetchone()
+        row = db.execute('SELECT id FROM posts WHERE slug = %s', (candidate,)).fetchone()
         if row is None or (post_id is not None and row['id'] == post_id):
             return candidate
         candidate = '%s-%d' % (slug, n)
@@ -251,7 +252,7 @@ def client_ip():
 def too_many_failures(ip):
     since = int(time.time()) - LOGIN_WINDOW
     row = get_db().execute(
-        'SELECT COUNT(*) AS c FROM login_attempts WHERE ip = ? AND ok = 0 AND ts > ?',
+        'SELECT COUNT(*) AS c FROM login_attempts WHERE ip = %s AND ok = 0 AND ts > %s',
         (ip, since)).fetchone()
     return row['c'] >= LOGIN_MAX_FAILS
 
@@ -270,7 +271,7 @@ def login_required(view):
 # ------------------------------------------------------------------- app
 
 def create_app():
-    app = Flask(__name__, static_folder='public/static', static_url_path='/static')
+    app = Flask(__name__, static_folder='static', static_url_path='/static')
     secret = os.environ.get('BLOG_SECRET_KEY', '')
     if not secret:
         raise RuntimeError('BLOG_SECRET_KEY is not set')
@@ -284,7 +285,14 @@ def create_app():
     )
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
     app.teardown_appcontext(close_db)
-    init_db()
+    try:
+        ensure_schema()
+    except Exception as error:  # the service still starts; the first request retries
+        print('schema init deferred: %s' % error, file=sys.stderr)
+
+    @app.get('/kaithhealth')
+    def health():
+        return Response('ok', mimetype='text/plain')
 
     @app.context_processor
     def inject():
@@ -308,7 +316,7 @@ def create_app():
         cursor = get_db().execute(
             "SELECT slug, title, description, published_at FROM posts "
             "WHERE status = 'published' ORDER BY published_at DESC, id DESC "
-            "LIMIT ? OFFSET ?", (POSTS_PER_PAGE + 1, (page - 1) * POSTS_PER_PAGE))
+            "LIMIT %s OFFSET %s", (POSTS_PER_PAGE + 1, (page - 1) * POSTS_PER_PAGE))
         posts = []
         for row in cursor.fetchmany(POSTS_PER_PAGE):
             posts.append({
@@ -343,7 +351,7 @@ def create_app():
     @app.get('/posts/<slug>/')
     def post_page(slug):
         row = get_db().execute(
-            "SELECT * FROM posts WHERE slug = ? AND status = 'published'", (slug,)).fetchone()
+            "SELECT * FROM posts WHERE slug = %s AND status = 'published'", (slug,)).fetchone()
         if row is None:
             abort(404)
         url = absolute('/posts/%s/' % row['slug'])
@@ -380,7 +388,7 @@ def create_app():
     def feed():
         cursor = get_db().execute(
             "SELECT slug, title, description, published_at FROM posts "
-            "WHERE status = 'published' ORDER BY published_at DESC, id DESC LIMIT ?",
+            "WHERE status = 'published' ORDER BY published_at DESC, id DESC LIMIT %s",
             (FEED_LIMIT,))
         items = []
         for row in cursor.fetchmany(FEED_LIMIT):
@@ -464,7 +472,7 @@ def create_app():
                 ok = bool(password) and user == admin_user() and \
                     check_password_hash(admin_hash(), password)
                 db = get_db()
-                db.execute('INSERT INTO login_attempts (ip, ts, ok) VALUES (?, ?, ?)',
+                db.execute('INSERT INTO login_attempts (ip, ts, ok) VALUES (%s, %s, %s)',
                            (ip, int(time.time()), 1 if ok else 0))
                 db.commit()
                 if ok:
@@ -528,7 +536,7 @@ def create_app():
         db = get_db()
         row = None
         if post_id is not None:
-            row = db.execute('SELECT * FROM posts WHERE id = ?', (post_id,)).fetchone()
+            row = db.execute('SELECT * FROM posts WHERE id = %s', (post_id,)).fetchone()
             if row is None:
                 abort(404)
         if request.method == 'POST':
@@ -566,15 +574,15 @@ def create_app():
                 description = strip_markdown(form['body'])
             stamp = now_iso()
             if post_id is None:
-                cursor = db.execute(
+                inserted = db.execute(
                     'INSERT INTO posts (slug, title, description, body, status, published_at, '
-                    'created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-                    (slug, title, description, form['body'], status, date, stamp, stamp))
-                post_id = cursor.lastrowid
+                    'created_at, updated_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id',
+                    (slug, title, description, form['body'], status, date, stamp, stamp)).fetchone()
+                post_id = inserted['id']
             else:
                 db.execute(
-                    'UPDATE posts SET slug = ?, title = ?, description = ?, body = ?, '
-                    'status = ?, published_at = ?, updated_at = ? WHERE id = ?',
+                    'UPDATE posts SET slug = %s, title = %s, description = %s, body = %s, '
+                    'status = %s, published_at = %s, updated_at = %s WHERE id = %s',
                     (slug, title, description, form['body'], status, date, stamp, post_id))
             db.commit()
             upload = request.files.get('image')
@@ -601,7 +609,7 @@ def create_app():
                     'admin/edit.html', form=form, post_id=post_id, preview=None,
                     errors=[image_error], status_of=status,
                     page_title='Fix the image - admin'), 400
-            db.execute('UPDATE posts SET image = ?, image_w = ?, image_h = ? WHERE id = ?',
+            db.execute('UPDATE posts SET image = %s, image_w = %s, image_h = %s WHERE id = %s',
                        (image_name, image_w, image_h, post_id))
             db.commit()
             return redirect(url_for('admin_list'))
@@ -619,7 +627,7 @@ def create_app():
     @app.get('/admin/delete/<int:post_id>')
     @login_required
     def admin_delete_confirm(post_id):
-        row = get_db().execute('SELECT * FROM posts WHERE id = ?', (post_id,)).fetchone()
+        row = get_db().execute('SELECT * FROM posts WHERE id = %s', (post_id,)).fetchone()
         if row is None:
             abort(404)
         return render_template('admin/delete.html', post=row,
@@ -630,7 +638,7 @@ def create_app():
     def admin_delete(post_id):
         check_csrf()
         db = get_db()
-        db.execute('DELETE FROM posts WHERE id = ?', (post_id,))
+        db.execute('DELETE FROM posts WHERE id = %s', (post_id,))
         db.commit()
         return redirect(url_for('admin_list'))
 
@@ -638,10 +646,11 @@ def create_app():
     def media(name):
         if not re.fullmatch(r'[A-Za-z0-9._-]{1,80}', name):
             abort(404)
-        path = os.path.join(MEDIA_DIR, name)
-        if not os.path.isfile(path):
+        row = get_db().execute(
+            'SELECT mime, bytes FROM images WHERE name = %s', (name,)).fetchone()
+        if row is None:
             abort(404)
-        response = send_file(path, conditional=True, max_age=31536000)
+        response = Response(bytes(row['bytes']), mimetype=row['mime'])
         response.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
         return response
 
