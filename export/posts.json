@@ -1,0 +1,30 @@
+[
+  {
+    "id": 1,
+    "slug": "hello-this-is-a-placeholder",
+    "title": "This is a placeholder post",
+    "description": "A placeholder post that shows how a finished post looks: headings, lists, quotes, code and links. Delete it once you write something real.",
+    "body": "This post is a placeholder, so you can see how a real post looks before you write one. Delete it from `/admin` when you have your own.\r\n\r\n## What a post can hold\r\n\r\nOrdinary paragraphs, **bold**, *italic*, `inline code` and [links](https://example.com). Bullet lists work:\r\n\r\n- first item\r\n- second item\r\n- third item\r\n\r\nNumbered lists work the same way:\r\n\r\n1. open `/admin`\r\n2. write the post\r\n3. press Publish\r\n\r\n> A blockquote gets a rule down the left side, the way quotes looked on the web before anyone styled them.\r\n\r\nCode blocks keep their indentation:\r\n\r\n```python\r\ndef viva(notes):\r\n    questions = build(notes)\r\n    return questions\r\n```\r\n\r\n## A table\r\n\r\n| Defect | Images | Model 1 F1 | Model 2 F1 |\r\n| --- | --- | --- | --- |\r\n| defect_a | 1,200 | 0.4821 | 0.5107 |\r\n| defect_b | 1,150 | 0.4633 | 0.4902 |\r\n| defect_c | 1,310 | 0.5012 | 0.5330 |\r\n| defect_d | 1,088 | 0.4471 | 0.4815 |\r\n\r\n## A wide code block\r\n\r\n```python\r\ndef build_submission(model, loader, threshold=0.5, out_path=\"/kaggle/working/submission.csv\", verbose=True, image_size=224, batch_size=16, num_workers=2):\r\n    rows = [{\"ID\": index + 1, \"image_id\": image_id, \"defect_type\": defect, \"mask_rle\": encode_mask(mask, threshold)} for index, (image_id, defect, mask) in enumerate(loader)]\r\n    return rows\r\n```\r\n\r\n## A long link\r\n\r\nhttps://blog.iamharshit.serv00.net/posts/a-very-long-slug-that-keeps-going-and-going-and-going-and-going-and-going-and-going-and-going-and-going-and-going-forever/\r\n\r\n### A smaller heading\r\n\r\nTables, images and headings all render the plain way: no cards, no borders, nothing that moves.\r\n",
+    "status": "published",
+    "published_at": "2026-12-11",
+    "created_at": "2026-12-12T00:01:49+05:30",
+    "updated_at": "2026-12-12T02:25:47+05:30",
+    "image": null,
+    "image_w": null,
+    "image_h": null
+  },
+  {
+    "id": 2,
+    "slug": "how-to-write-a-post",
+    "title": "How to write a post",
+    "description": "Where to write, what the fields do, and what happens when you press Publish. A placeholder post, delete it when you are done.",
+    "body": "Placeholder post. It explains the admin side, then you can delete it.\n\n## Sign in\n\nGo to `/admin` and sign in with the username and password saved in your vault. Every admin page asks for that sign in, and the form stops accepting tries for 15 minutes after five wrong ones.\n\n## The fields\n\n- **Title**: the headline, also the browser tab title and the feed title.\n- **Date**: shown on the post, and used to sort the home page.\n- **Slug**: the URL. Leave it empty and it is built from the title.\n- **Description**: one or two sentences for search results and the home page list. Leave it empty and the first line of the post is used instead.\n\n## Preview, draft, publish\n\nPreview renders your markdown next to the editor and saves nothing. Save draft keeps the post off the blog. Publish puts it live at its slug.\n\nPosts live in SQLite on the server, so there is no rebuild step: publish, and the page exists.\n",
+    "status": "published",
+    "published_at": "2026-12-10",
+    "created_at": "2026-12-12T00:01:49+05:30",
+    "updated_at": "2026-12-12T00:01:49+05:30",
+    "image": null,
+    "image_w": null,
+    "image_h": null
+  }
+]
