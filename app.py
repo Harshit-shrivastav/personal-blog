@@ -28,6 +28,14 @@ SITE = {
     'github': 'https://github.com/Harshit-shrivastav',
 }
 
+MARKDOWN_EXTENSIONS = ['extra', 'sane_lists', 'toc', 'codehilite']
+MARKDOWN_CONFIGS = {
+    # Language tags colour the code; no guessing when a block has none.
+    'codehilite': {'css_class': 'codehilite', 'guess_lang': False, 'linenums': False},
+    # toc gives every heading an id, so a section can be linked to directly.
+    'toc': {'permalink': False},
+}
+
 FEED_LIMIT = 20
 POSTS_PER_PAGE = 20
 IMAGE_MAX_BYTES = 400 * 1024
@@ -173,7 +181,8 @@ def strip_markdown(text, limit=160):
 
 
 def render_markdown(text):
-    md = md_lib.Markdown(extensions=['fenced_code', 'tables'], output_format='html5')
+    md = md_lib.Markdown(extensions=MARKDOWN_EXTENSIONS,
+                         extension_configs=MARKDOWN_CONFIGS, output_format='html5')
     html_out = md.convert(text or '')
     # The post title is the page's only h1, so a '#' heading in the body becomes an h2.
     html_out = re.sub(r'<h1(\s[^>]*)?>(.*?)</h1>', r'<h2\1>\2</h2>', html_out, flags=re.S)
